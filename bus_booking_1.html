@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>จองที่นั่งรถโดยสาร</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1B2A4A;
+    --navy-deep:#101a30;
+    --amber:#E8A33D;
+    --paper:#F6F1E7;
+    --seat-open:#6FA88F;
+    --seat-open-dark:#598e77;
+    --seat-taken:#C1554A;
+    --seat-taken-dark:#a8443a;
+    --ink:#22262E;
+    --line:#d8cfbd;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    font-family:'Noto Sans Thai',sans-serif;
+    color:var(--ink);
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+
+  /* Ticket header */
+  .ticket{
+    background:var(--navy);
+    color:var(--paper);
+    border-radius:18px;
+    padding:22px 26px;
+    position:relative;
+    overflow:hidden;
+    box-shadow:0 10px 30px rgba(27,42,74,0.25);
+  }
+  .ticket::after{
+    content:"";
+    position:absolute;
+    right:-40px;top:-40px;
+    width:140px;height:140px;
+    border-radius:50%;
+    background:radial-gradient(circle,var(--amber) 0%, transparent 70%);
+    opacity:0.35;
+  }
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:0.12em;
+    color:var(--amber);
+    font-weight:600;
+    margin:0 0 6px;
+  }
+  .route{
+    font-family:'Noto Serif Thai',serif;
+    font-weight:700;
+    font-size:26px;
+    margin:0 0 14px;
+    line-height:1.3;
+  }
+  .meta-row{
+    display:flex;
+    gap:22px;
+    flex-wrap:wrap;
+    font-size:13px;
+    color:#cfd8ea;
+  }
+  .meta-row b{color:var(--paper);font-size:14px;display:block;}
+
+  /* Bus card */
+  .bus-card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:18px;
+    margin-top:20px;
+    padding:26px 20px 22px;
+  }
+  .bus-nose{
+    width:70px;height:22px;
+    margin:0 auto 4px;
+    background:var(--navy);
+    border-radius:35px 35px 6px 6px;
+    position:relative;
+  }
+  .bus-nose::before{
+    content:"คนขับ";
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:9px;
+    color:var(--paper);
+    letter-spacing:0.05em;
+  }
+  .seat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 28px 1fr 1fr;
+    gap:8px 6px;
+    max-width:360px;
+    margin:14px auto 0;
+  }
+  .aisle{ }
+  .seat{
+    aspect-ratio:1/0.92;
+    border-radius:8px 8px 4px 4px;
+    border:none;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    font-family:'Noto Sans Thai',sans-serif;
+    font-weight:700;
+    font-size:13px;
+    color:#fff;
+    background:var(--seat-open);
+    transition:transform .12s ease, filter .12s ease;
+    position:relative;
+    padding:2px 3px;
+  }
+  .seat:hover{filter:brightness(1.08);transform:translateY(-1px);}
+  .seat.taken{
+    background:var(--seat-taken);
+    cursor:default;
+  }
+  .seat.taken:hover{transform:none;filter:none;}
+  .seat .name{
+    font-size:8.5px;
+    font-weight:500;
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .seat.pending{
+    outline:2px solid var(--navy);
+    outline-offset:2px;
+  }
+
+  .legend{
+    display:flex;
+    justify-content:center;
+    gap:18px;
+    margin-top:18px;
+    font-size:12px;
+    color:#555;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:12px;height:12px;border-radius:4px;display:inline-block;}
+  .dot.open{background:var(--seat-open);}
+  .dot.taken{background:var(--seat-taken);}
+
+  /* Booking panel */
+  .panel{
+    margin-top:16px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+    display:none;
+  }
+  .panel.show{display:block;}
+  .panel h3{
+    margin:0 0 4px;
+    font-family:'Noto Serif Thai',serif;
+    font-size:17px;
+  }
+  .panel p{margin:0 0 14px;color:#666;font-size:13px;}
+  .panel input{
+    width:100%;
+    padding:11px 14px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-family:'Noto Sans Thai',sans-serif;
+    font-size:14px;
+    margin-bottom:12px;
+  }
+  .panel input:focus{outline:2px solid var(--navy);outline-offset:1px;}
+  .btn-row{display:flex;gap:10px;}
+  .btn{
+    flex:1;
+    padding:11px 14px;
+    border-radius:10px;
+    border:none;
+    font-family:'Noto Sans Thai',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+  }
+  .btn-confirm{background:var(--navy);color:#fff;}
+  .btn-confirm:hover{background:var(--navy-deep);}
+  .btn-confirm:disabled{background:#aab0bd;cursor:not-allowed;}
+  .btn-cancel{background:#eee;color:var(--ink);}
+  .btn-cancel:hover{background:#e2e2e2;}
+
+  .status{
+    margin-top:14px;
+    font-size:13px;
+    text-align:center;
+    color:#666;
+    min-height:18px;
+  }
+  .status.err{color:var(--seat-taken-dark);}
+  .status.ok{color:var(--seat-open-dark);}
+
+  .counter{
+    text-align:center;
+    margin-top:6px;
+    font-size:13px;
+    color:#666;
+  }
+  .counter b{color:var(--ink);}
+
+  .footnote{
+    text-align:center;
+    font-size:11.5px;
+    color:#999;
+    margin-top:22px;
+    line-height:1.6;
+  }
+
+  .admin-link{
+    display:block;
+    text-align:center;
+    margin-top:18px;
+    font-size:12px;
+    color:#999;
+    text-decoration:underline;
+    background:none;
+    border:none;
+    cursor:pointer;
+    width:100%;
+    font-family:'Noto Sans Thai',sans-serif;
+  }
+  .admin-link:hover{color:var(--navy);}
+
+  /* Admin */
+  .admin-section{
+    max-width:640px;
+    margin:36px auto 0;
+    display:none;
+  }
+  .admin-section.show{display:block;}
+  .admin-gate{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:20px;
+    text-align:center;
+  }
+  .admin-gate p{margin:0 0 12px;font-size:13px;color:#666;}
+  .admin-gate input{
+    width:200px;
+    padding:10px 14px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-family:'Noto Sans Thai',sans-serif;
+    font-size:14px;
+    text-align:center;
+    margin-right:8px;
+  }
+  .admin-panel{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:20px;
+  }
+  .admin-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .admin-head h3{
+    margin:0;
+    font-family:'Noto Serif Thai',serif;
+    font-size:18px;
+  }
+  .admin-actions{display:flex;gap:8px;}
+  .admin-btn{
+    padding:8px 14px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:#fff;
+    font-family:'Noto Sans Thai',sans-serif;
+    font-size:12.5px;
+    cursor:pointer;
+  }
+  .admin-btn:hover{background:#f2f2f2;}
+  .admin-btn.danger{color:var(--seat-taken-dark);border-color:var(--seat-taken-dark);}
+  .admin-btn.danger:hover{background:#fbeceb;}
+  table.booking-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13.5px;
+  }
+  table.booking-table th{
+    text-align:left;
+    padding:8px 10px;
+    border-bottom:2px solid var(--navy);
+    color:var(--navy);
+    font-size:12px;
+    letter-spacing:0.03em;
+  }
+  table.booking-table td{
+    padding:9px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  table.booking-table tr:last-child td{border-bottom:none;}
+  .row-cancel{
+    background:none;
+    border:none;
+    color:var(--seat-taken-dark);
+    cursor:pointer;
+    font-size:12px;
+    text-decoration:underline;
+    font-family:'Noto Sans Thai',sans-serif;
+  }
+  .empty-state{
+    text-align:center;
+    color:#999;
+    font-size:13px;
+    padding:24px 0;
+  }
+
+  @media (max-width:420px){
+    .route{font-size:21px;}
+    .seat-grid{max-width:100%;}
+    table.booking-table{font-size:12px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="ticket">
+    <p class="eyebrow">จองที่นั่งออนไลน์ · ไม่ต้องชำระเงินล่วงหน้า</p>
+    <p class="route">กรุงเทพฯ → เชียงใหม่</p>
+    <div class="meta-row">
+      <div><b>19:30</b>รอบดึก</div>
+      <div><b>รถบัส VIP 40 ที่นั่ง</b>ชั้นเดียว 2-2</div>
+      <div><b>ชานชาลา 3</b>หมอชิต 2</div>
+    </div>
+  </div>
+
+  <div class="bus-card">
+    <div class="bus-nose"></div>
+    <div class="seat-grid" id="seatGrid"></div>
+    <div class="legend">
+      <span><i class="dot open"></i>ว่าง</span>
+      <span><i class="dot taken"></i>จองแล้ว</span>
+    </div>
+    <div class="counter" id="counter"></div>
+  </div>
+
+  <div class="panel" id="panel">
+    <h3 id="panelTitle">จองที่นั่ง</h3>
+    <p id="panelSub">กรอกชื่อผู้โดยสารเพื่อยืนยันที่นั่งนี้</p>
+    <input id="nameInput" type="text" placeholder="ชื่อ-นามสกุลผู้โดยสาร" maxlength="40">
+    <div class="btn-row">
+      <button class="btn btn-cancel" id="cancelBtn">ยกเลิก</button>
+      <button class="btn btn-confirm" id="confirmBtn">ยืนยันการจอง</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <p class="footnote">ระบบนี้เป็นการจองที่นั่งแบบไม่มีการชำระเงิน · กรุณาชำระค่าโดยสารกับเจ้าหน้าที่ที่จุดขึ้นรถ<br>ที่นั่งจะแสดงผลตรงกันสำหรับผู้ใช้งานทุกคนแบบเรียลไทม์</p>
+
+  <button class="admin-link" id="adminToggle">สำหรับเจ้าหน้าที่ · เข้าสู่ระบบหลังบ้าน</button>
+</div>
+
+<div class="admin-section" id="adminSection">
+  <div class="admin-gate" id="adminGate">
+    <p>กรอกรหัสผ่านเจ้าหน้าที่เพื่อดูรายชื่อผู้จอง</p>
+    <input id="adminPass" type="password" placeholder="รหัสผ่าน" maxlength="30">
+    <button class="admin-btn" id="adminLoginBtn">เข้าสู่ระบบ</button>
+    <p id="adminGateError" style="color:var(--seat-taken-dark);font-size:12px;margin-top:10px;min-height:14px;"></p>
+  </div>
+
+  <div class="admin-panel" id="adminPanel" style="display:none;">
+    <div class="admin-head">
+      <h3>รายชื่อผู้จอง</h3>
+      <div class="admin-actions">
+        <button class="admin-btn" id="exportBtn">ส่งออก CSV</button>
+        <button class="admin-btn" id="refreshBtn">รีเฟรช</button>
+        <button class="admin-btn danger" id="logoutBtn">ออกจากระบบ</button>
+      </div>
+    </div>
+    <div id="bookingTableWrap"></div>
+  </div>
+</div>
+
+<script>
+const TOTAL_SEATS = 40;
+const STORAGE_KEY = 'seats-bkk-cnx-1930';
+const ADMIN_PASS = 'admin1234'; // เปลี่ยนรหัสผ่านนี้ก่อนใช้งานจริง
+let seatData = {}; // seatId -> { name, time }
+let selectedSeat = null;
+let refreshTimer = null;
+let isAdmin = false;
+
+const grid = document.getElementById('seatGrid');
+const panel = document.getElementById('panel');
+const nameInput = document.getElementById('nameInput');
+const statusEl = document.getElementById('status');
+const panelTitle = document.getElementById('panelTitle');
+const panelSub = document.getElementById('panelSub');
+const counterEl = document.getElementById('counter');
+
+function seatLabel(n){
+  // 1..40 -> row/col label like 1A,1B,1C,1D
+  const row = Math.ceil(n/4);
+  const col = ['A','B','C','D'][(n-1)%4];
+  return row + col;
+}
+
+function buildGrid(){
+  grid.innerHTML = '';
+  for(let i=1;i<=TOTAL_SEATS;i++){
+    // insert aisle divider after every 2 seats within a row of 4
+    const posInRow = (i-1)%4;
+    if(posInRow === 2){
+      const aisle = document.createElement('div');
+      aisle.className = 'aisle';
+      grid.appendChild(aisle);
+    }
+    const btn = document.createElement('button');
+    btn.className = 'seat';
+    btn.dataset.seat = i;
+    btn.innerHTML = `<span>${seatLabel(i)}</span><span class="name"></span>`;
+    btn.addEventListener('click', () => onSeatClick(i));
+    grid.appendChild(btn);
+  }
+}
+
+function render(){
+  const seats = grid.querySelectorAll('.seat');
+  let takenCount = 0;
+  seats.forEach(btn=>{
+    const id = btn.dataset.seat;
+    const nameSpan = btn.querySelector('.name');
+    if(seatData[id]){
+      btn.classList.add('taken');
+      nameSpan.textContent = seatData[id].name;
+      takenCount++;
+    } else {
+      btn.classList.remove('taken');
+      nameSpan.textContent = '';
+    }
+    btn.classList.toggle('pending', selectedSeat === id);
+  });
+  counterEl.innerHTML = `จองแล้ว <b>${takenCount}</b> / ${TOTAL_SEATS} ที่นั่ง`;
+}
+
+async function loadSeats(){
+  try{
+    const result = await window.storage.get(STORAGE_KEY, true);
+    seatData = result ? JSON.parse(result.value) : {};
+  }catch(e){
+    seatData = {};
+  }
+  render();
+  if(isAdmin) renderAdminTable();
+}
+
+async function saveSeats(){
+  try{
+    const result = await window.storage.set(STORAGE_KEY, JSON.stringify(seatData), true);
+    return !!result;
+  }catch(e){
+    return false;
+  }
+}
+
+function onSeatClick(i){
+  const id = String(i);
+  if(seatData[id]) return; // already taken, ignore
+  selectedSeat = id;
+  panelTitle.textContent = `จองที่นั่ง ${seatLabel(i)}`;
+  panelSub.textContent = 'กรอกชื่อผู้โดยสารเพื่อยืนยันที่นั่งนี้';
+  statusEl.textContent = '';
+  statusEl.className = 'status';
+  nameInput.value = '';
+  panel.classList.add('show');
+  render();
+  nameInput.focus();
+  panel.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+async function confirmBooking(){
+  if(!selectedSeat) return;
+  const name = nameInput.value.trim();
+  if(!name){
+    statusEl.textContent = 'กรุณากรอกชื่อผู้โดยสาร';
+    statusEl.className = 'status err';
+    return;
+  }
+  document.getElementById('confirmBtn').disabled = true;
+  statusEl.textContent = 'กำลังบันทึกการจอง...';
+  statusEl.className = 'status';
+
+  // re-check latest data to avoid double booking
+  await loadSeats();
+  if(seatData[selectedSeat]){
+    statusEl.textContent = 'ขออภัย ที่นั่งนี้เพิ่งถูกจองไปโดยผู้อื่น กรุณาเลือกที่นั่งใหม่';
+    statusEl.className = 'status err';
+    document.getElementById('confirmBtn').disabled = false;
+    selectedSeat = null;
+    setTimeout(()=>{ panel.classList.remove('show'); render(); }, 1800);
+    return;
+  }
+
+  seatData[selectedSeat] = { name: name, time: new Date().toISOString() };
+  const ok = await saveSeats();
+  document.getElementById('confirmBtn').disabled = false;
+  if(ok){
+    statusEl.textContent = `จองที่นั่ง ${seatLabel(Number(selectedSeat))} สำเร็จ`;
+    statusEl.className = 'status ok';
+    setTimeout(()=>{
+      panel.classList.remove('show');
+      selectedSeat = null;
+      render();
+    }, 1200);
+  } else {
+    delete seatData[selectedSeat];
+    statusEl.textContent = 'บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    statusEl.className = 'status err';
+  }
+}
+
+document.getElementById('confirmBtn').addEventListener('click', confirmBooking);
+document.getElementById('cancelBtn').addEventListener('click', ()=>{
+  selectedSeat = null;
+  panel.classList.remove('show');
+  render();
+});
+nameInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') confirmBooking();
+});
+
+buildGrid();
+loadSeats();
+// poll for updates from other users every 4s
+refreshTimer = setInterval(loadSeats, 4000);
+
+/* ---------- Admin / back office ---------- */
+const adminToggle = document.getElementById('adminToggle');
+const adminSection = document.getElementById('adminSection');
+const adminGate = document.getElementById('adminGate');
+const adminPanel = document.getElementById('adminPanel');
+const adminPass = document.getElementById('adminPass');
+const adminGateError = document.getElementById('adminGateError');
+const tableWrap = document.getElementById('bookingTableWrap');
+
+function formatTime(iso){
+  if(!iso) return '-';
+  const d = new Date(iso);
+  return d.toLocaleString('th-TH', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+
+adminToggle.addEventListener('click', ()=>{
+  const willShow = !adminSection.classList.contains('show');
+  adminSection.classList.toggle('show', willShow);
+  if(willShow) adminSection.scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+document.getElementById('adminLoginBtn').addEventListener('click', tryAdminLogin);
+adminPass.addEventListener('keydown', (e)=>{ if(e.key==='Enter') tryAdminLogin(); });
+
+function tryAdminLogin(){
+  if(adminPass.value === ADMIN_PASS){
+    isAdmin = true;
+    adminGate.style.display = 'none';
+    adminPanel.style.display = 'block';
+    adminGateError.textContent = '';
+    adminPass.value = '';
+    loadSeats().then(renderAdminTable);
+  } else {
+    adminGateError.textContent = 'รหัสผ่านไม่ถูกต้อง';
+  }
+}
+
+document.getElementById('logoutBtn').addEventListener('click', ()=>{
+  isAdmin = false;
+  adminPanel.style.display = 'none';
+  adminGate.style.display = 'block';
+});
+
+document.getElementById('refreshBtn').addEventListener('click', ()=>{
+  loadSeats();
+});
+
+document.getElementById('exportBtn').addEventListener('click', exportCSV);
+
+function renderAdminTable(){
+  const entries = Object.entries(seatData)
+    .map(([id, v]) => ({ id: Number(id), name: v.name, time: v.time }))
+    .sort((a,b) => a.id - b.id);
+
+  if(entries.length === 0){
+    tableWrap.innerHTML = '<p class="empty-state">ยังไม่มีการจองที่นั่ง</p>';
+    return;
+  }
+
+  let rows = entries.map(e => `
+    <tr>
+      <td>${seatLabel(e.id)}</td>
+      <td>${escapeHtml(e.name)}</td>
+      <td>${formatTime(e.time)}</td>
+      <td><button class="row-cancel" data-cancel="${e.id}">ยกเลิกที่นั่ง</button></td>
+    </tr>
+  `).join('');
+
+  tableWrap.innerHTML = `
+    <table class="booking-table">
+      <thead><tr><th>ที่นั่ง</th><th>ชื่อผู้โดยสาร</th><th>เวลาจอง</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+
+  tableWrap.querySelectorAll('[data-cancel]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const id = btn.dataset.cancel;
+      if(!confirm(`ยกเลิกที่นั่ง ${seatLabel(Number(id))} ของ ${seatData[id].name}?`)) return;
+      await loadSeats();
+      delete seatData[id];
+      await saveSeats();
+      render();
+      renderAdminTable();
+    });
+  });
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function exportCSV(){
+  const entries = Object.entries(seatData)
+    .map(([id, v]) => ({ id: Number(id), name: v.name, time: v.time }))
+    .sort((a,b) => a.id - b.id);
+  let csv = 'ที่นั่ง,ชื่อผู้โดยสาร,เวลาจอง\n';
+  entries.forEach(e=>{
+    csv += `${seatLabel(e.id)},"${(e.name||'').replace(/"/g,'""')}",${formatTime(e.time)}\n`;
+  });
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'รายชื่อผู้จอง.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
